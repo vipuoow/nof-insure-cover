@@ -1,6 +1,6 @@
 # 이어서 할 일 (새 대화용)
 
-- 마지막 갱신: 2026-10-28
+- 마지막 갱신: 2026-10-28 (텔레그램 연결 후 ②③④⑥ 완료)
 - 서비스: nof-insure-cover (보험 약관을 대신 읽고 "이 일, 내 보험으로 보장되나요?"에 답하는 서비스)
 - 설계 문서: `docs/superpowers/specs/2026-10-28-nof-insure-cover-design.md` ← **반드시 먼저 읽는다**
 
@@ -17,14 +17,18 @@
 
 | 항목 | 상태 |
 |---|---|
-| 설계 문서 | ✅ 작성·검토 완료. 사용자 최종 "승인"은 아직 명시적으로 받지 않음 → 새 대화에서 확인 |
+| 설계 문서 | ✅ 승인됨 (2026-10-28, 텔레그램) |
 | 텔레그램 ① Bun 설치 | ✅ 완료 (1.4.4) |
 | 텔레그램 ② 봇 만들기 | ✅ 완료 |
 | 텔레그램 ③ 연결 기능 설치·토큰 입력 | ✅ 완료 (토큰은 ~/.claude/channels/telegram/.env, 권한 600) |
 | 텔레그램 ⑤ 다시 시작 | `cd ~/dev/nof-insurance && claude --channels plugin:telegram@claude-plugins-official` |
 | 텔레그램 ④ 설치 위치 수정 | ✅ 설치 기록 위치가 하위 폴더(`docs/superpowers/specs`)로 잘못 잡혀 봇이 응답하지 않았음 → `~/.claude/plugins/installed_plugins.json`의 projectPath를 `/Users/m/dev/nof-insurance`로 수정 (백업: `installed_plugins.json.bak-20261028`). 다시 시작 후 봇이 켜졌는지 확인 필요 |
-| 텔레그램 ⑥ 내 계정 연결 | ⏳ 새 대화에서: 사용자가 봇에게 메시지 → 6자리 코드 → `/telegram:access pair <코드>` → `/telegram:access policy allowlist`로 잠금 |
-| 텔레그램 ⑦ 시험 | ⏳ 진행 알림 받기, 승인 버튼 누르기, 휴대폰에서 다음 작업 지시하기 |
+| 텔레그램 ⑥ 내 계정 연결 | ✅ 완료, 본인만 허용(allowlist)으로 잠금 |
+| 텔레그램 ⑦ 시험 | ✅ 텔레그램으로 진행 보고·승인 주고받기 성공 |
+| ② 작업 원칙 파일 | ✅ `CLAUDE.md` |
+| ③ GitHub 저장소 | ✅ https://github.com/vipuoow/nof-insure-cover (비공개) |
+| ④ 노션 | ✅ 관심 > 보험사 뿌시기 > 서비스 개요와 구조 https://app.notion.com/p/407e2e2917d58108971cd31f082ea417 |
+| ⑥ 구현 계획 | ✅ 계획 1 `docs/superpowers/plans/2026-10-28-coverage-core-engine.md` 작성. 사용자 검토와 진행 방식 선택 대기 ⏳ |
 
 ## 텔레그램 연결 후 남은 목록 (각각 승인 후 진행)
 
