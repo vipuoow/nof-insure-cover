@@ -1,0 +1,78 @@
+import { z } from 'zod';
+import type { Citation, Clause, MyCoverage, Verdict } from './types';
+import { VERDICTS } from './types';
+import type { AiProvider } from './ai/provider';
+import { RULES, dataBox } from './ai/prompt';
+import { findRelevant } from './retrieve';
+import { squash } from './text';
+
+const schema = z.object({
+  kind: z.enum(VERDICTS),
+  items: z.array(z.string()),
+  amount: z.string().nullable(),
+  citations: z.array(z.object({ clauseId: z.string(), quote: z.string() })),
+  caveats: z.array(z.string()),
+  documents: z.array(z.string()),
+});
+
+const SHAPE =
+  '질문에 대한 판정을 다음 JSON으로 답하세요: {"kind":"보장됨|조건부|보장 안 됨|판단 어려움","items":string[],' +
+  '"amount":string|null,"citations":[{"clauseId":조항 id,"quote":조항 원문에서 그대로 옮긴 문장}],"caveats":string[],"documents":string[]}';
+
+export const MIN_QUOTE = 10; // 너무 짧은 인용은 아무 데나 들어 있어 근거가 못 된다
+
+// 조항이 실제로 있고 인용문이 그 본문 안에 있을 때만 유효 (공백 무시)
+export function verifyCitations(citations: Citation[], clauses: Clause[]): { valid: Citation[]; rejected: Citation[] } {
+  const byId = new Map(clauses.map((c) => [c.id, squash(c.text)]));
+  const valid: Citation[] = [];
+  const rejected: Citation[] = [];
+  for (const c of citations) {
+    const text = byId.get(c.clauseId);
+    const q = squash(c.quote);
+    (text !== undefined && q.length >= MIN_QUOTE && text.includes(q) ? valid : rejected).push(c);
+  }
+  return { valid, rejected };
+}
+
+export async function judge(
+  question: string,
+  my: MyCoverage,
+  clauses: Clause[],
+  ai: AiProvider,
+): Promise<Verdict & { rejected: Citation[] }> {
+  // 특약 이름은 AI가 쓴 글자가 아니라 근거 조항의 것을 쓴다
+  const rider = new Map(clauses.map((c) => [c.id, c.rider]));
+  const riders = [...new Set(my.items.flatMap((i) => i.sourceClauseIds.map((id) => rider.get(id) ?? null)).filter((r): r is string => r !== null))];
+  const relevant = findRelevant(question, clauses, 8, riders);
+  const prompt = [
+    RULES,
+    SHAPE,
+    dataBox('내 보장표', JSON.stringify(my.items)),
+    dataBox('부담보', JSON.stringify(my.exemptions)),
+    dataBox('관련 조항', relevant.map((c) => `[${c.id}] ${c.title}\n${c.text}`).join('\n\n')),
+    dataBox('질문', question),
+  ].join('\n');
+  const answer = await ai.run('judge', prompt);
+  let parsed;
+  try {
+    parsed = schema.safeParse(JSON.parse(answer));
+  } catch {
+    throw new Error('AI 응답 형식 오류');
+  }
+  if (!parsed.success) throw new Error('AI 응답 형식 오류');
+  const { citations, ...rest } = parsed.data;
+  const { valid, rejected } = verifyCitations(citations, relevant); // 보낸 조항만 근거로 인정
+  const caveats = [...rest.caveats];
+  let kind = rest.kind;
+  const byId = new Map(relevant.map((c) => [c.id, c]));
+  const supports = valid.some((c) => !byId.get(c.clauseId)?.isExclusion);
+  if (valid.length === 0 || ((kind === '보장됨' || kind === '조건부') && !supports)) {
+    kind = '판단 어려움';
+    caveats.unshift('약관에서 근거 조항을 확인하지 못했습니다. 보험사에 확인해 보세요.');
+  }
+  else if (rejected.length > 0) caveats.push('AI가 댄 근거 중 일부를 약관에서 확인하지 못해 제외했습니다.');
+  if (my.unmatched.length > 0) {
+    caveats.push(`증권의 일부 담보를 약관에서 찾지 못해 판정에서 빠졌습니다: ${my.unmatched.map((e) => e.rider).join(', ')}`);
+  }
+  return { ...rest, kind, citations: valid, caveats, disclaimer: '최종 지급 여부는 보험사가 결정합니다', rejected };
+}

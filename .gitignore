@@ -4,3 +4,17 @@
 .DS_Store
 node_modules/
 .claude/settings.local.json
+
+# Next.js
+/.next/
+/out/
+/build
+/coverage
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.vercel
+
+# AI 요청·답 폴더
+.ai-inbox/

@@ -1,0 +1,38 @@
+import type { Clause } from './types';
+
+// 공백·문장부호로 자르고 2글자 이상인 낱말만 남긴다
+const tokens = (s: string) => [...new Set(s.split(/[^0-9A-Za-z가-힣]+/).filter((t) => t.length >= 2))];
+
+// 낱말의 앞부분(2글자 이상)이 글에 들어 있으면 일치 (조사·어미 "골절됐어요" -> "골절")
+const hits = (word: string, hay: string) => {
+  for (let n = word.length; n >= 2; n--) if (hay.includes(word.slice(0, n))) return true;
+  return false;
+};
+
+// 낱말마다 조항당 한 번만 센다: 특약 이름·제목에서 맞으면 3점, 본문에서만 맞으면 1점
+function score(words: string[], c: Clause): number {
+  const head = `${c.title} ${c.rider ?? ''}`;
+  return words.reduce((s, w) => s + (hits(w, head) ? 3 : hits(w, c.text) ? 1 : 0), 0);
+}
+
+const isPayout = (c: Clause) => c.title.replace(/\s/g, '').includes('지급사유');
+
+// riders(가입한 특약 이름, Clause.rider와 같은 표기)를 주면 보통약관 + 그 특약만 대상으로 삼는다
+export function findRelevant(question: string, clauses: Clause[], limit = 8, riders?: string[]): Clause[] {
+  const words = tokens(question);
+  const enrolled = riders && new Set(riders);
+  const inScope = (c: Clause) => !enrolled || (c.part === '보통약관' || (c.rider !== null && enrolled.has(c.rider)));
+  const top = clauses
+    .map((c, i) => ({ i, s: score(words, c) }))
+    .filter((x) => x.s > 0 && inScope(clauses[x.i]) && (!enrolled || clauses[x.i].part !== '별표'))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => clauses[x.i]);
+  const refs = new Set(top.flatMap((c) => c.annexRefs));
+  // 약관 순서대로 걸러 내므로 중복이 없다
+  return clauses.filter((c) => {
+    if (c.part === '별표') return refs.has(c.article);
+    if (!inScope(c)) return false;
+    return top.includes(c) || c.isExclusion || (!!enrolled && isPayout(c));
+  });
+}
