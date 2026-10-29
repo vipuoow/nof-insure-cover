@@ -17,13 +17,16 @@ function score(words: string[], c: Clause): number {
 
 const isPayout = (c: Clause) => c.title.replace(/\s/g, '').includes('지급사유');
 
+export const SEMANTIC_WEIGHT = 5; // 의미 점수(0~1)에 곱하는 값. 제목 일치(3점)보다 조금 크게
+
 // riders(가입한 특약 이름, Clause.rider와 같은 표기)를 주면 보통약관 + 그 특약만 대상으로 삼는다
-export function findRelevant(question: string, clauses: Clause[], limit = 8, riders?: string[]): Clause[] {
+// semantic(조항 id → 질문과의 의미 유사도 0~1)을 주면 낱말 점수에 더한다. 계산은 부르는 쪽에서 한다
+export function findRelevant(question: string, clauses: Clause[], limit = 8, riders?: string[], semantic?: Map<string, number>): Clause[] {
   const words = tokens(question);
   const enrolled = riders && new Set(riders);
   const inScope = (c: Clause) => !enrolled || (c.part === '보통약관' || (c.rider !== null && enrolled.has(c.rider)));
   const top = clauses
-    .map((c, i) => ({ i, s: score(words, c) }))
+    .map((c, i) => ({ i, s: score(words, c) + SEMANTIC_WEIGHT * (semantic?.get(c.id) ?? 0) }))
     .filter((x) => x.s > 0 && inScope(clauses[x.i]) && (!enrolled || clauses[x.i].part !== '별표'))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .slice(0, limit)

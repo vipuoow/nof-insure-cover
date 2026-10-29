@@ -8,16 +8,22 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run src",
-    "secrets:scan": "gitleaks git --redact ."
+    "secrets:scan": "gitleaks git --redact .",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "db:up": "docker compose -f deploy/compose.dev.yaml up -d",
+    "db:down": "docker compose -f deploy/compose.dev.yaml down"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "next": "16.4.3",
+    "pg": "^8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

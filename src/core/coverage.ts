@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Certificate, Clause, CoverageItem, MyCoverage } from './types';
 import type { AiProvider } from './ai/provider';
 import { RULES, dataBox } from './ai/prompt';
+import { parseAiJson } from './ai/json';
 import { squash } from './text';
 import { UNKNOWN_RIDER } from './clauses';
 
@@ -41,7 +42,7 @@ export async function extractCoverages(
   const answer = await ai.run('extractCoverages', `${RULES}\n${SHAPE}\n${box}`);
   let parsed;
   try {
-    parsed = schema.safeParse(JSON.parse(answer));
+    parsed = schema.safeParse(parseAiJson(answer));
   } catch {
     throw new Error('AI 응답 형식 오류');
   }

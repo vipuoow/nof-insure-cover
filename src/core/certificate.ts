@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Certificate } from './types';
 import type { AiProvider } from './ai/provider';
 import { RULES, dataBox } from './ai/prompt';
+import { parseAiJson } from './ai/json';
 import { foldWidth, normalize } from './text';
 
 const NAME = '(?:[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))'; // 홍길동, 홍 길 동
@@ -59,7 +60,7 @@ export async function readCertificate(raw: string, ai: AiProvider): Promise<Cert
   const answer = await ai.run('readCertificate', prompt);
   let parsed;
   try {
-    parsed = schema.safeParse(JSON.parse(answer));
+    parsed = schema.safeParse(parseAiJson(answer));
   } catch {
     throw new Error('AI 응답 형식 오류');
   }
