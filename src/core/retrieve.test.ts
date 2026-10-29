@@ -51,3 +51,20 @@ describe('findRelevant 조사 견디기와 가입 범위', () => {
     expect(r.some((c) => c.part === '별표')).toBe(false);
   });
 });
+
+describe('findRelevant 의미 점수', () => {
+  const q = '남의 물건을 망가뜨렸어요';
+  const target = clauses.find((c) => c.part === '특별약관' && !c.isExclusion && c.rider !== null && !c.rider.includes('골절'))!;
+  const top = (r: ReturnType<typeof findRelevant>) => r.filter((c) => !c.isExclusion && c.part !== '별표').map((c) => c.id);
+
+  it('의미 점수가 높은 조항이 낱말이 겹치지 않아도 올라온다', () => {
+    expect(top(findRelevant(q, clauses, 1))).not.toContain(target.id);
+    const semantic = new Map([[target.id, 1]]);
+    expect(top(findRelevant(q, clauses, 1, undefined, semantic))).toEqual([target.id]);
+  });
+  it('의미 점수가 없으면 지금과 같다', () => {
+    const a = findRelevant('계단에서 넘어져 손목 골절 진단을 받았어요', clauses);
+    const b = findRelevant('계단에서 넘어져 손목 골절 진단을 받았어요', clauses, 8, undefined, new Map());
+    expect(b.map((c) => c.id)).toEqual(a.map((c) => c.id));
+  });
+});

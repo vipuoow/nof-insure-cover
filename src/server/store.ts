@@ -94,6 +94,21 @@ export function createStore(pool: Pool, key: Buffer) {
       }));
     },
 
+    // 약관 조항 임베딩은 공개 약관 글이라 사용자 구분 없이 재사용한다. 이미 있는 조항은 그대로 둔다(고치지 않음)
+    async saveClauseEmbeddings(policyKey: string, vectors: Map<string, number[]>): Promise<void> {
+      if (vectors.size === 0) return;
+      await pool.query(
+        `insert into clause_embeddings (policy_key, clause_id, embedding)
+         select $1, id, e::vector from unnest($2::text[], $3::text[]) as t(id, e)
+         on conflict do nothing`,
+        [policyKey, [...vectors.keys()], [...vectors.values()].map((v) => JSON.stringify(v))]);
+    },
+
+    async loadClauseEmbeddings(policyKey: string): Promise<Map<string, number[]>> {
+      const r = await pool.query('select clause_id, embedding::text as e from clause_embeddings where policy_key = $1', [policyKey]);
+      return new Map(r.rows.map((x) => [x.clause_id, JSON.parse(x.e) as number[]]));
+    },
+
     // 사용자는 언제든 자기 데이터를 전부 지울 수 있다 (설계 문서 7장)
     async deleteAllMine(userId: string): Promise<void> {
       await withUser(userId, (c) => c.query('delete from users where id = $1', [userId]));

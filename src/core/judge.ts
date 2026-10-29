@@ -72,8 +72,14 @@ export async function judge(
   const caveats = [...rest.caveats];
   let kind = rest.kind;
   const byId = new Map(relevant.map((c) => [c.id, c]));
-  // 보장 근거는 면책이 아니고, 내 보장표 항목의 근거 조항이어야 한다
-  const own = new Set(my.items.flatMap((i) => i.sourceClauseIds));
+  // 보장 근거는 면책이 아니고, 내 보장표 항목의 "그 항목 자체" 근거 조항이어야 한다.
+  // 특약 항목은 그 특약 조항만, 보통약관 항목은 보통약관 조항만 인정한다. 항목에 섞여 들어간 공통 조항·별표는 근거가 못 된다
+  const all = new Map(clauses.map((c) => [c.id, c]));
+  const anchors = (i: MyCoverage['items'][number]) => i.sourceClauseIds.filter((id) => {
+    const c = all.get(id);
+    return c !== undefined && c.part !== '별표' && (i.rider !== null ? c.rider === i.rider : c.part === '보통약관');
+  });
+  const own = new Set(my.items.flatMap(anchors));
   const supportIds = new Set(valid.filter((c) => !byId.get(c.clauseId)?.isExclusion && own.has(c.clauseId)).map((c) => c.clauseId));
   if (valid.length === 0 || ((kind === '보장됨' || kind === '조건부') && supportIds.size === 0)) {
     kind = '판단 어려움';
@@ -83,16 +89,20 @@ export async function judge(
   if (my.unmatched.length > 0) {
     caveats.push(`증권의 일부 담보를 약관에서 찾지 못해 판정에서 빠졌습니다: ${my.unmatched.map((e) => e.rider).join(', ')}`);
   }
-  // 금액은 AI 글이 아니라 근거와 겹치는 보장표 항목의 이름·금액으로 만든다
+  // 항목 이름과 금액은 AI 글이 아니라 근거와 겹치는 보장표 항목으로 만든다
+  const names = new Set(my.items.map((i) => i.name));
+  let items = rest.items.filter((n) => names.has(n)); // 보장표에 없는 이름은 내보내지 않는다
   let amount: string | null = null;
   if (kind === '보장됨' || kind === '조건부') {
-    const parts = my.items
-      .filter((i) => i.amount !== null && i.sourceClauseIds.some((id) => supportIds.has(id)))
+    const matched = my.items.filter((i) => anchors(i).some((id) => supportIds.has(id)));
+    items = matched.map((i) => i.name);
+    const parts = matched
+      .filter((i) => i.amount !== null)
       .map((i) => `${i.name} ${i.amount!.toLocaleString('ko-KR')}원`);
     amount = parts.length > 0 ? parts.join(', ') : null;
     if (rest.amount !== null && amount !== null && !sameAmounts(rest.amount, amount)) {
       caveats.push('AI가 말한 금액이 보장표와 달라 보장표 금액으로 안내합니다.');
     }
   }
-  return { ...rest, kind, amount, citations: valid, caveats, disclaimer: '최종 지급 여부는 보험사가 결정합니다', rejected };
+  return { ...rest, kind, items, amount, citations: valid, caveats, disclaimer: '최종 지급 여부는 보험사가 결정합니다', rejected };
 }

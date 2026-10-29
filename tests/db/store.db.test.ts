@@ -67,6 +67,12 @@ describe('store (실제 PostgreSQL)', () => {
     await expect(admin.query("update records set verdict_kind = '보장 안 됨' where id = $1", [recordId])).rejects.toThrow('고칠 수 없습니다');
   });
 
+  it('보장표는 앱이 지울 수 없다 (그 버전으로 받은 기록이 함께 사라지지 않게)', async () => {
+    const { user, tableId } = await seed();
+    await expect(store.withUser(user, (c) => c.query('delete from coverage_tables where id = $1', [tableId]))).rejects.toThrow();
+    expect(await store.listRecords(user)).toHaveLength(1);
+  });
+
   it('보장표는 새 버전으로 쌓이고 옛 버전은 그대로', async () => {
     const { user, policyId } = await seed();
     const v2 = await store.saveCoverageTable(user, policyId, table(2));
@@ -85,6 +91,18 @@ describe('store (실제 PostgreSQL)', () => {
     expect(raw).not.toContain('손목');
     expect(raw).not.toContain('가짜진단비');
     expect(raw).not.toContain('가짜튼튼');
+  });
+
+  it('조항 임베딩을 저장하고 같은 약관이면 다시 읽어 쓴다', async () => {
+    const v = (x: number) => Array.from({ length: 384 }, (_, i) => (i === 0 ? x : 0));
+    await store.saveClauseEmbeddings('약관A', new Map([['c1', v(0.5)], ['c2', v(-0.25)]]));
+    await store.saveClauseEmbeddings('약관A', new Map([['c1', v(0.9)]])); // 이미 있으면 그대로 둔다
+    const got = await store.loadClauseEmbeddings('약관A');
+    expect([...got.keys()].sort()).toEqual(['c1', 'c2']);
+    expect(got.get('c1')![0]).toBeCloseTo(0.5);
+    expect(got.get('c2')![0]).toBeCloseTo(-0.25);
+    expect(got.get('c1')).toHaveLength(384);
+    expect((await store.loadClauseEmbeddings('약관B')).size).toBe(0);
   });
 
   it('내 데이터 전부 지우기는 내 것만 지운다', async () => {

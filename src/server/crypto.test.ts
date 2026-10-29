@@ -17,6 +17,10 @@ describe('crypto', () => {
     a[a.length - 1] ^= 1;
     expect(() => decrypt(a, key)).toThrow();
   });
+  it('잘린 값(짧은 인증 태그)은 실패', () => {
+    const a = encrypt('', key); // IV 12 + 태그 16 + 빈 암호문
+    expect(() => decrypt(a.subarray(0, 16), key)).toThrow();
+  });
   it('DATA_KEY는 base64 32바이트만 받는다', () => {
     expect(loadKey(key.toString('base64')).equals(key)).toBe(true);
     expect(() => loadKey(undefined)).toThrow('DATA_KEY');

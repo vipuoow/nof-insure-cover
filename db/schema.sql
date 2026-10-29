@@ -94,5 +94,7 @@ create policy own on outcomes using (user_id = app_user()) with check (user_id =
 
 -- 앱 권한: UPDATE는 주지 않는다
 grant usage on schema public to algo_app;
-grant select, insert, delete on users, policies, coverage_tables, records, outcomes to algo_app;
+grant select, insert, delete on users, policies, records, outcomes to algo_app;
+-- 보장표는 지우지 못하게 한다: 지우면 그 버전으로 받은 기록이 함께 사라진다(설계 7장). 전체 삭제는 users에서 이어 지워진다
+grant select, insert on coverage_tables to algo_app;
 grant select, insert on clause_embeddings to algo_app;

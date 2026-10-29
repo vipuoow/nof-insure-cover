@@ -9,7 +9,9 @@ export function encrypt(plain: string, key: Buffer): Buffer {
 }
 
 export function decrypt(buf: Buffer, key: Buffer): string {
-  const d = createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12));
+  if (buf.length < 28) throw new Error('암호화된 값이 잘렸습니다');
+  // 태그 길이를 16바이트로 못 박는다 (짧은 태그를 받아 주는 Node 버전도 있음)
+  const d = createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12), { authTagLength: 16 });
   d.setAuthTag(buf.subarray(12, 28));
   return Buffer.concat([d.update(buf.subarray(28)), d.final()]).toString('utf8');
 }

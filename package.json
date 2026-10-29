@@ -14,6 +14,7 @@
     "db:down": "docker compose -f deploy/compose.dev.yaml down"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "next": "16.4.3",
     "pg": "^8.23.1",
     "react": "19.2.8",
