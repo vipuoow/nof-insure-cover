@@ -1,0 +1,14 @@
+# 개발 전용 DB. 이 Mac에서만 쓴다 (운영 비밀값 아님).
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: dev_only_postgres
+      POSTGRES_DB: algo
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - algo-dev-db:/var/lib/postgresql/data
+volumes:
+  algo-dev-db:

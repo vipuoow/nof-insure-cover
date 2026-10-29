@@ -1,0 +1,102 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import type { Certificate, MyCoverage, Verdict } from '../core/types';
+import { decrypt, encrypt } from './crypto';
+
+export type OutcomeStatus = '받음' | '못 받음' | '미청구';
+export interface Outcome { status: OutcomeStatus; amount: number | null; reason: string | null; }
+export interface RecordView { id: string; question: string; verdict: Verdict; createdAt: Date; outcome: Outcome | null; }
+
+// 모든 조회는 이 사람으로 한정된다 (트랜잭션 안에서 app.user_id → DB의 행 단위 접근 제한)
+export function createStore(pool: Pool, key: Buffer) {
+  const enc = (v: unknown) => encrypt(typeof v === 'string' ? v : JSON.stringify(v), key);
+  const dec = (b: Buffer) => decrypt(b, key);
+
+  async function withUser<T>(userId: string, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query("select set_config('app.user_id', $1, true)", [userId]);
+      const out = await fn(c);
+      await c.query('commit');
+      return out;
+    } catch (e) {
+      await c.query('rollback');
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+
+  return {
+    withUser,
+
+    async createUser(): Promise<string> {
+      const id = randomUUID();
+      await withUser(id, (c) => c.query('insert into users (id) values ($1)', [id]));
+      return id;
+    },
+
+    async savePolicy(userId: string, p: { productName: string; certificate: Certificate }): Promise<string> {
+      const r = await withUser(userId, (c) => c.query(
+        'insert into policies (user_id, product_name, certificate_enc) values ($1, $2, $3) returning id',
+        [userId, p.productName, enc(p.certificate)]));
+      return r.rows[0].id;
+    },
+
+    // 보장표는 고치지 않고 다음 버전 번호로 새로 쌓는다
+    async saveCoverageTable(userId: string, policyId: string, body: MyCoverage): Promise<{ id: string; version: number }> {
+      return withUser(userId, async (c) => {
+        await c.query('select pg_advisory_xact_lock(hashtext($1))', [policyId]); // 같은 증권 동시 저장 줄 세우기
+        const r = await c.query(
+          `insert into coverage_tables (policy_id, user_id, version, body_enc)
+           values ($1, $2, (select coalesce(max(version), 0) + 1 from coverage_tables where policy_id = $1), $3)
+           returning id, version`,
+          [policyId, userId, enc(body)]);
+        return r.rows[0];
+      });
+    },
+
+    async listCoverageTables(userId: string, policyId: string): Promise<{ id: string; version: number; body: MyCoverage }[]> {
+      const r = await withUser(userId, (c) => c.query(
+        'select id, version, body_enc from coverage_tables where policy_id = $1 order by version', [policyId]));
+      return r.rows.map((x) => ({ id: x.id, version: x.version, body: JSON.parse(dec(x.body_enc)) }));
+    },
+
+    async saveRecord(userId: string, r: { policyId: string; coverageTableId: string; question: string; verdict: Verdict }): Promise<string> {
+      const q = await withUser(userId, (c) => c.query(
+        `insert into records (user_id, policy_id, coverage_table_id, question_enc, verdict_enc, verdict_kind)
+         values ($1, $2, $3, $4, $5, $6) returning id`,
+        [userId, r.policyId, r.coverageTableId, enc(r.question), enc(r.verdict), r.verdict.kind]));
+      return q.rows[0].id;
+    },
+
+    // 결과는 여러 번 남길 수 있고 마지막 것이 현재
+    async addOutcome(userId: string, recordId: string, o: Outcome): Promise<string> {
+      const q = await withUser(userId, (c) => c.query(
+        'insert into outcomes (record_id, user_id, status, amount, reason_enc) values ($1, $2, $3, $4, $5) returning id',
+        [recordId, userId, o.status, o.amount, o.reason === null ? null : enc(o.reason)]));
+      return q.rows[0].id;
+    },
+
+    async listRecords(userId: string): Promise<RecordView[]> {
+      const r = await withUser(userId, (c) => c.query(
+        `select r.id, r.question_enc, r.verdict_enc, r.created_at, o.status, o.amount, o.reason_enc
+         from records r
+         left join lateral (select * from outcomes where record_id = r.id order by created_at desc, id desc limit 1) o on true
+         order by r.created_at desc`));
+      return r.rows.map((x) => ({
+        id: x.id,
+        question: dec(x.question_enc),
+        verdict: JSON.parse(dec(x.verdict_enc)),
+        createdAt: x.created_at,
+        outcome: x.status === null ? null : { status: x.status, amount: x.amount, reason: x.reason_enc === null ? null : dec(x.reason_enc) },
+      }));
+    },
+
+    // 사용자는 언제든 자기 데이터를 전부 지울 수 있다 (설계 문서 7장)
+    async deleteAllMine(userId: string): Promise<void> {
+      await withUser(userId, (c) => c.query('delete from users where id = $1', [userId]));
+    },
+  };
+}
