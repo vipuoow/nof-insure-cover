@@ -35,9 +35,9 @@ export function selectForExtraction(clauses: Clause[], cert: Certificate): Claus
 export async function extractCoverages(
   allClauses: Clause[],
   ai: AiProvider,
-  cert?: Certificate,
+  cert: Certificate, // 필수: 증권 없이 부르면 가입 안 한 특약의 별표가 섞인다
 ): Promise<{ items: CoverageItem[]; dropped: number }> {
-  const clauses = cert ? selectForExtraction(allClauses, cert) : allClauses; // 보낸 조항만 근거로 인정
+  const clauses = selectForExtraction(allClauses, cert); // 보낸 조항만 근거로 인정
   const box = dataBox('약관 조항', clauses.map((c) => `[${c.id}] ${c.title}\n${c.text}`).join('\n\n'));
   const answer = await ai.run('extractCoverages', `${RULES}\n${SHAPE}\n${box}`);
   let parsed;

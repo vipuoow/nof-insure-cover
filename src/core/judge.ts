@@ -46,11 +46,12 @@ export async function judge(
   my: MyCoverage,
   clauses: Clause[],
   ai: AiProvider,
+  semantic?: Map<string, number>, // 질문과 조항의 의미 유사도(0~1), 없으면 낱말로만 찾는다
 ): Promise<Verdict & { rejected: Citation[] }> {
   // 특약 이름은 AI가 쓴 글자가 아니라 근거 조항의 것을 쓴다
   const rider = new Map(clauses.map((c) => [c.id, c.rider]));
   const riders = [...new Set(my.items.flatMap((i) => i.sourceClauseIds.map((id) => rider.get(id) ?? null)).filter((r): r is string => r !== null))];
-  const relevant = findRelevant(question, clauses, 8, riders);
+  const relevant = findRelevant(question, clauses, 8, riders, semantic);
   const prompt = [
     RULES,
     SHAPE,

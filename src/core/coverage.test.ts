@@ -30,7 +30,7 @@ const cert: Certificate = {
 
 describe('coverage', () => {
   it('근거 없는 항목은 버리고 내 보장표를 만든다', async () => {
-    const r = await extractCoverages(clauses, new FakeProvider({ extractCoverages: JSON.stringify(answer) }));
+    const r = await extractCoverages(clauses, new FakeProvider({ extractCoverages: JSON.stringify(answer) }), cert);
     expect(r.items).toHaveLength(3);
     expect(r.dropped).toBe(1);
     expect(riderKey('깁스치료비(갱신형)')).toBe(riderKey('깁스치료비 특별약관'));
@@ -83,7 +83,7 @@ describe('coverage', () => {
   });
 
   it('형식이 틀리면 오류', async () => {
-    await expect(extractCoverages(clauses, new FakeProvider({ extractCoverages: '아님' }))).rejects.toThrow('형식 오류');
+    await expect(extractCoverages(clauses, new FakeProvider({ extractCoverages: '아님' }), cert)).rejects.toThrow('형식 오류');
   });
 });
 
@@ -92,12 +92,12 @@ describe('특약 이름 고정', () => {
   const idFracture = 'p1:특별약관:골절진단비(치아포함) 특별약관:1';
   it('AI가 다르게 쓴 특약 이름은 근거 조항의 이름으로 덮어쓴다', async () => {
     const ai = new FakeProvider({ extractCoverages: JSON.stringify([item('골절진단비(치아포함)', '골절', [idFracture])]) });
-    const r = await extractCoverages(clauses, ai);
+    const r = await extractCoverages(clauses, ai, cert);
     expect(r.items[0].rider).toBe('골절진단비(치아포함) 특별약관');
   });
   it('서로 다른 특약의 조항을 섞은 항목은 버린다', async () => {
     const ai = new FakeProvider({ extractCoverages: JSON.stringify([item('상해수술비 특별약관', '섞임', [idSurgery, idFracture])]) });
-    const r = await extractCoverages(clauses, ai);
+    const r = await extractCoverages(clauses, ai, cert);
     expect(r.items).toHaveLength(0);
     expect(r.dropped).toBe(1);
   });
@@ -106,12 +106,12 @@ describe('특약 이름 고정', () => {
 describe('특약 근거 없는 특약 항목', () => {
   const idGeneral = 'p1:보통약관:-:3';
   it('AI가 특약이라 썼는데 보통약관만 인용하면 버린다', async () => {
-    const r = await extractCoverages(clauses, new FakeProvider({ extractCoverages: JSON.stringify([item('골절진단비', '골절', [idGeneral])]) }));
+    const r = await extractCoverages(clauses, new FakeProvider({ extractCoverages: JSON.stringify([item('골절진단비', '골절', [idGeneral])]) }), cert);
     expect(r.items).toHaveLength(0);
     expect(r.dropped).toBe(1);
   });
   it('rider가 null이고 보통약관만 인용하면 보통약관 항목으로 둔다', async () => {
-    const r = await extractCoverages(clauses, new FakeProvider({ extractCoverages: JSON.stringify([item(null, '상해', [idGeneral])]) }));
+    const r = await extractCoverages(clauses, new FakeProvider({ extractCoverages: JSON.stringify([item(null, '상해', [idGeneral])]) }), cert);
     expect(r.items).toHaveLength(1);
     expect(r.items[0].rider).toBeNull();
   });

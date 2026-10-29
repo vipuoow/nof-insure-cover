@@ -167,3 +167,15 @@ describe('judge 공통 조항이 섞인 보장표', () => {
     expect(v.amount).toBe('골절진단비(치아포함) 200,000원');
   });
 });
+
+describe('judge 의미 점수', () => {
+  it('의미 점수를 주면 낱말이 안 겹치는 조항도 AI에 보낸다', async () => {
+    const id = clauses.find((c) => c.title.includes('대기기간'))!.id;
+    const sent: string[] = [];
+    const ai = { run: async (_k: string, p: string) => { sent.push(p); return fakeAnswer({ kind: '판단 어려움', citations: [] }); } };
+    await judge('손목 골절', my, clauses, ai as never);
+    await judge('손목 골절', my, clauses, ai as never, new Map([[id, 1]]));
+    expect(sent[0]).not.toContain(`[${id}]`);
+    expect(sent[1]).toContain(`[${id}]`);
+  });
+});

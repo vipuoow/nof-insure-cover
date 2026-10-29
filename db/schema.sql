@@ -18,10 +18,17 @@ create table users (
   created_at timestamptz not null default now()
 );
 
+-- 약관 원문 (공개 약관 글이라 사용자 정보 아님 → 사용자 구분 없이 재사용). 열쇠는 정리한 본문의 해시
+create table terms (
+  terms_key text primary key,
+  body text not null
+);
+
 create table policies (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references users(id) on delete cascade,
   product_name text not null,
+  terms_key text not null references terms(terms_key),
   certificate_enc bytea not null, -- 증권 내용(Certificate JSON), 앱에서 암호화
   created_at timestamptz not null default now(),
   unique (id, user_id)
@@ -97,4 +104,4 @@ grant usage on schema public to algo_app;
 grant select, insert, delete on users, policies, records, outcomes to algo_app;
 -- 보장표는 지우지 못하게 한다: 지우면 그 버전으로 받은 기록이 함께 사라진다(설계 7장). 전체 삭제는 users에서 이어 지워진다
 grant select, insert on coverage_tables to algo_app;
-grant select, insert on clause_embeddings to algo_app;
+grant select, insert on clause_embeddings, terms to algo_app;

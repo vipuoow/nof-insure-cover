@@ -37,11 +37,29 @@ export function createStore(pool: Pool, key: Buffer) {
       return id;
     },
 
-    async savePolicy(userId: string, p: { productName: string; certificate: Certificate }): Promise<string> {
+    // 약관 원문은 공개 글이라 사용자 구분 없이 한 번만 저장한다. 이미 있으면 그대로 둔다
+    async saveTerms(termsKey: string, body: string): Promise<void> {
+      await pool.query('insert into terms (terms_key, body) values ($1, $2) on conflict do nothing', [termsKey, body]);
+    },
+
+    async loadTerms(termsKey: string): Promise<string | null> {
+      const r = await pool.query('select body from terms where terms_key = $1', [termsKey]);
+      return r.rows[0]?.body ?? null;
+    },
+
+    async savePolicy(userId: string, p: { productName: string; certificate: Certificate; termsKey: string }): Promise<string> {
       const r = await withUser(userId, (c) => c.query(
-        'insert into policies (user_id, product_name, certificate_enc) values ($1, $2, $3) returning id',
-        [userId, p.productName, enc(p.certificate)]));
+        'insert into policies (user_id, product_name, terms_key, certificate_enc) values ($1, $2, $3, $4) returning id',
+        [userId, p.productName, p.termsKey, enc(p.certificate)]));
       return r.rows[0].id;
+    },
+
+    // 주인이 아니면 null (행 단위 접근 제한)
+    async getPolicy(userId: string, policyId: string): Promise<{ id: string; productName: string; termsKey: string; certificate: Certificate } | null> {
+      const r = await withUser(userId, (c) => c.query(
+        'select id, product_name, terms_key, certificate_enc from policies where id = $1', [policyId]));
+      const x = r.rows[0];
+      return x ? { id: x.id, productName: x.product_name, termsKey: x.terms_key, certificate: JSON.parse(dec(x.certificate_enc)) } : null;
     },
 
     // 보장표는 고치지 않고 다음 버전 번호로 새로 쌓는다
