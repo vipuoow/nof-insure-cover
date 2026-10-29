@@ -161,6 +161,13 @@ describe('judge 공통 조항이 섞인 보장표', () => {
     const v = await run({ kind: '보장됨', citations: [{ clauseId: annex.id, quote: annex.text.slice(0, 20) }] });
     expect(v.kind).toBe('판단 어려움');
   });
+  it('그 특약의 "피보험자의 범위"만 근거면 판단 어려움 (누가 대상인지일 뿐 지급 근거가 아님)', async () => {
+    const scope = { ...clauses.find((c) => c.id === idFracture)!, id: 'p1:특별약관:골절진단비(치아포함) 특별약관:9', article: '9', title: '피보험자의 범위', text: '이 특별약관의 피보험자는 보험증권에 기재된 사람으로 합니다.' };
+    const withScope = [...clauses, scope];
+    const my2 = buildMyCoverage('p1', [item('골절진단비(치아포함) 특별약관', '골절진단비(치아포함)', [idFracture, scope.id])], cert);
+    const v = await judge('손목 골절', my2, withScope, new FakeProvider({ judge: fakeAnswer({ kind: '보장됨', citations: [{ clauseId: scope.id, quote: scope.text }] }) }));
+    expect(v.kind).toBe('판단 어려움');
+  });
   it('그 특약 조항이 근거면 유지', async () => {
     const v = await run({ kind: '보장됨', citations: [{ clauseId: idFracture, quote: quoteFracture }, { clauseId: annex.id, quote: annex.text.slice(0, 20) }] });
     expect(v.kind).toBe('보장됨');

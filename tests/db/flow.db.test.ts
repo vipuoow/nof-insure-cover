@@ -85,6 +85,46 @@ describe('질문 → 판정 흐름 (실제 PostgreSQL, 가짜 AI)', () => {
     expect(await store.listRecords(owner)).toHaveLength(0);
   });
 
+  it('질문의 개인 정보는 가려서 AI에 보내고, 기록에는 원문을 암호화해 남긴다', async () => {
+    const flow = createFlow({ store, ai, embed });
+    const user = await store.createUser();
+    const reg = await flow.registerPolicy(user, { certificateText: CERT_TEXT, termsText: TERMS });
+    answers.judge = judgeAnswer([goodQuote]);
+    const q = `${QUESTION} 연락은 010-9876-5432로 주세요`;
+    prompts.length = 0;
+    await flow.ask(user, reg.policyId, q);
+    expect(prompts.find((p) => p.task === 'judge')!.prompt).not.toContain('9876');
+    expect((await store.listRecords(user))[0].question).toBe(q);
+  });
+
+  it('개인 정보가 섞였거나 조항이 없는 약관 글은 받지 않는다', async () => {
+    const flow = createFlow({ store, ai, embed });
+    const user = await store.createUser();
+    await expect(flow.registerPolicy(user, { certificateText: CERT_TEXT, termsText: `${TERMS}\n주민등록번호 900101-1234567` })).rejects.toThrow('개인 정보');
+    await expect(flow.registerPolicy(user, { certificateText: CERT_TEXT, termsText: '약관이 아닌 글' })).rejects.toThrow('조항');
+    const n = await admin.query('select count(*)::int as n from policies where user_id = $1', [user]);
+    expect(n.rows[0].n).toBe(0);
+  });
+
+  it('조항 뜻 계산이 실패해도 등록과 질문은 된다 (낱말로만 찾기)', async () => {
+    const broken = async () => { throw new Error('모델 내려받기 실패'); };
+    const flow = createFlow({ store, ai, embed: broken });
+    const user = await store.createUser();
+    await admin.query('delete from clause_embeddings where policy_key = $1', [KEY]); // 처음 등록하는 약관처럼
+    const reg = await flow.registerPolicy(user, { certificateText: CERT_TEXT, termsText: TERMS });
+    answers.judge = judgeAnswer([goodQuote]);
+    expect((await flow.ask(user, reg.policyId, QUESTION)).verdict.kind).toBe('보장됨');
+  });
+
+  it('약관 열쇠는 sha256 전체이고, 저장된 본문이 열쇠와 다르면 쓰지 않는다', async () => {
+    expect(KEY).toMatch(/^[0-9a-f]{64}$/);
+    const user = await store.createUser();
+    const reg = await createFlow({ store, ai, embed }).registerPolicy(user, { certificateText: CERT_TEXT, termsText: TERMS });
+    await admin.query("update terms set body = body || '\n제98조(바꿔치기)\n남이 바꾼 글' where terms_key = $1", [KEY]);
+    await expect(createFlow({ store, ai, embed }).ask(user, reg.policyId, QUESTION)).rejects.toThrow('약관');
+    await admin.query("update terms set body = replace(body, '\n제98조(바꿔치기)\n남이 바꾼 글', '') where terms_key = $1", [KEY]);
+  });
+
   it('근거를 확인하지 못한 보장됨은 판단 어려움으로 기록된다', async () => {
     const flow = createFlow({ store, ai, embed });
     const user = await store.createUser();

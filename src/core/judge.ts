@@ -4,7 +4,7 @@ import { VERDICTS } from './types';
 import type { AiProvider } from './ai/provider';
 import { RULES, dataBox } from './ai/prompt';
 import { parseAiJson } from './ai/json';
-import { findRelevant } from './retrieve';
+import { findRelevant, isScope } from './retrieve';
 import { squash } from './text';
 
 const schema = z.object({
@@ -74,11 +74,11 @@ export async function judge(
   let kind = rest.kind;
   const byId = new Map(relevant.map((c) => [c.id, c]));
   // 보장 근거는 면책이 아니고, 내 보장표 항목의 "그 항목 자체" 근거 조항이어야 한다.
-  // 특약 항목은 그 특약 조항만, 보통약관 항목은 보통약관 조항만 인정한다. 항목에 섞여 들어간 공통 조항·별표는 근거가 못 된다
+  // 특약 항목은 그 특약 조항만, 보통약관 항목은 보통약관 조항만 인정한다. 항목에 섞여 들어간 공통 조항·별표·범위 조항은 근거가 못 된다
   const all = new Map(clauses.map((c) => [c.id, c]));
   const anchors = (i: MyCoverage['items'][number]) => i.sourceClauseIds.filter((id) => {
     const c = all.get(id);
-    return c !== undefined && c.part !== '별표' && (i.rider !== null ? c.rider === i.rider : c.part === '보통약관');
+    return c !== undefined && c.part !== '별표' && !isScope(c) && (i.rider !== null ? c.rider === i.rider : c.part === '보통약관');
   });
   const own = new Set(my.items.flatMap(anchors));
   const supportIds = new Set(valid.filter((c) => !byId.get(c.clauseId)?.isExclusion && own.has(c.clauseId)).map((c) => c.clauseId));
