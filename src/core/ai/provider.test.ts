@@ -64,6 +64,20 @@ describe('ClaudeCodeProvider', () => {
     await expect(result).rejects.toThrow();
   });
 
+  it('울타리로 감싼 답도 받아들인다', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ai-inbox-'));
+    const result = new ClaudeCodeProvider(dir, 10).run('judge', 'x');
+    writeFileSync(join(dir, (await waitReq(dir)).replace('.request.md', '.answer.json')), '```json\n{"ok":true}\n```');
+    expect(await result).toContain('"ok":true');
+  });
+
+  it('다 쓴 답이 JSON이 아니면 30분 기다리지 않고 바로 알린다', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ai-inbox-'));
+    const result = new ClaudeCodeProvider(dir, 10, 50).run('judge', 'x');
+    writeFileSync(join(dir, (await waitReq(dir)).replace('.request.md', '.answer.json')), '보장됩니다');
+    await expect(result).rejects.toThrow('AI 답이 JSON 형식이 아닙니다');
+  });
+
   it('같은 밀리초에 두 번 불려도 요청 파일이 겹치지 않는다', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ai-inbox-'));
     const p = new ClaudeCodeProvider(dir, 10);

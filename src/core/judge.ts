@@ -3,6 +3,7 @@ import type { Citation, Clause, MyCoverage, Verdict } from './types';
 import { VERDICTS } from './types';
 import type { AiProvider } from './ai/provider';
 import { RULES, dataBox } from './ai/prompt';
+import { parseAiJson } from './ai/json';
 import { findRelevant } from './retrieve';
 import { squash } from './text';
 
@@ -55,7 +56,7 @@ export async function judge(
   const answer = await ai.run('judge', prompt);
   let parsed;
   try {
-    parsed = schema.safeParse(JSON.parse(answer));
+    parsed = schema.safeParse(parseAiJson(answer));
   } catch {
     throw new Error('AI 응답 형식 오류');
   }
