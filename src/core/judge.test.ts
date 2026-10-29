@@ -111,3 +111,30 @@ describe('judge 특약 이름 고정', () => {
     expect(sent).toContain('고의로 생긴 수술에 대하여');
   });
 });
+
+describe('judge 판정 강화', () => {
+  const run = (o: object) => judge('손목 골절', my, clauses, new FakeProvider({ judge: fakeAnswer(o) }));
+  const general = clauses.find((c) => c.part === '보통약관' && !c.isExclusion)!;
+
+  it('보장표 항목의 근거가 아닌 일반 조항만 근거면 판단 어려움', async () => {
+    const v = await run({ kind: '보장됨', citations: [{ clauseId: general.id, quote: general.text.slice(0, 20) }] });
+    expect(v.kind).toBe('판단 어려움');
+    expect(v.caveats[0]).toBe('약관에서 근거 조항을 확인하지 못했습니다. 보험사에 확인해 보세요.');
+    expect(v.amount).toBeNull();
+  });
+  it('보장표 항목 근거면 유지, 금액은 보장표 값', async () => {
+    const v = await run({ kind: '보장됨', amount: '200,000원', citations: [{ clauseId: idFracture, quote: quoteFracture }] });
+    expect(v.kind).toBe('보장됨');
+    expect(v.amount).toBe('골절진단비(치아포함) 200,000원');
+    expect(v.caveats).not.toContain('AI가 말한 금액이 보장표와 달라 보장표 금액으로 안내합니다.');
+  });
+  it('AI 금액이 보장표와 다르면 보장표 금액 + 안내', async () => {
+    const v = await run({ kind: '조건부', amount: '골절진단비 1,000,000원', citations: [{ clauseId: idFracture, quote: quoteFracture }] });
+    expect(v.amount).toBe('골절진단비(치아포함) 200,000원');
+    expect(v.caveats).toContain('AI가 말한 금액이 보장표와 달라 보장표 금액으로 안내합니다.');
+  });
+  it('보장 안 됨이면 금액 없음', async () => {
+    const v = await run({ kind: '보장 안 됨', amount: '0원', citations: [{ clauseId: idFracture, quote: quoteFracture }] });
+    expect(v.amount).toBeNull();
+  });
+});
