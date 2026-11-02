@@ -112,6 +112,13 @@ describe('readCertificate', () => {
     expect(cert.exemptions).toEqual([{ body: '무릎', years: 5 }]);
   });
 
+  it('C2: names known from labelled fields never reach AI, even on unlabelled lines', async () => {
+    const { ai, sent } = spyAi(JSON.stringify(goodAnswer));
+    await readCertificate(['피보험자 홍길동\n홍길동 상해사망 1억원\n홍길동님 위 부담보 1년\n이 름 김 가 짜\n김가짜 질병 5천만원'], ai);
+    expect(sent[0]).toContain('상해사망 1억원');
+    for (const w of ['홍길동', '김가짜', '김 가 짜']) expect(sent[0]).not.toContain(w);
+  });
+
   it('throws when nothing found', async () => {
     const { ai, sent } = spyAi('{}');
     await expect(readCertificate(['아무 내용 없음'], ai)).rejects.toThrow('증권에서 가입 담보를 찾지 못했습니다');

@@ -64,11 +64,24 @@ const PII_LINE = [
 ];
 const MAX_LINES = 300;
 
+// 칸 이름(계약자·피보험자·이 름·성명 등) 뒤에 나온 이름과 "( 홍길동님 )"을 모아 둔다. 이름표 없는 줄에서도 지우기 위해서
+function knownNames(lines: string[]): RegExp[] {
+  const names = new Set<string>();
+  const labelled = new RegExp(`(?:${ROLE}|이\\s*름)\\s*[:：]?\\s*(${NAME})`, 'g');
+  for (const l of lines) {
+    for (const m of l.matchAll(labelled)) names.add(m[1].replace(/\s/g, ''));
+    for (const m of l.matchAll(/\(\s*([가-힣]{2,4})님\s*\)/g)) names.add(m[1]);
+  }
+  // "홍길동"과 "홍 길 동" 둘 다 지운다
+  return [...names].map((n) => new RegExp([...n].join('\\s*'), 'g'));
+}
+
 function candidateLines(pages: string[], pick: RegExp): string {
-  return pages
-    .flatMap((p) => foldWidth(normalize(p)).split('\n'))
-    .map((l) => l.trim())
+  const lines = pages.flatMap((p) => foldWidth(normalize(p)).split('\n')).map((l) => l.trim());
+  const names = knownNames(lines);
+  return lines
     .filter((l) => pick.test(l) && !PII_LINE.some((r) => r.test(l)))
+    .map((l) => names.reduce((t, r) => t.replace(r, '[이름]'), maskPii(l)))
     .slice(0, MAX_LINES)
     .join('\n');
 }

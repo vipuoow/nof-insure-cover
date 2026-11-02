@@ -53,3 +53,33 @@ describe('pickEnrollments', () => {
     expect(r.contractDate).toBe('2025-03-26');
   });
 });
+
+describe('검토에서 나온 경우', () => {
+  it('C1: rider never carries a name or label', () => {
+    const r = pickEnrollments(['피보험자 홍길동 상해사망담보 20년납 1억원\n홍길동 질병사망담보 20년납 1억원']);
+    expect(r.rows.map((e) => e.rider)).toEqual(['상해사망담보', '질병사망담보']);
+    expect(JSON.stringify(r)).not.toContain('홍길동');
+  });
+  it('C1: insured takes role words only', () => {
+    const r = pickEnrollments(['구 분 홍길동\n상해사망담보 20년납 1억원\n구 분 담보명 납기 가입금액\n구 분 종피보험자\n질병사망담보 20년납 1억원']);
+    expect(r.rows.map((e) => e.insured)).toEqual(['주피보험자', '종피보험자']);
+  });
+  it('I1: untitled page after a titled page is read, numbered explainer rows are not', () => {
+    const r = pickEnrollments(['보험증권 샘플\n상해사망담보 20년납 1억원', '질병사망담보 20년납 1억원\n9. 양수색전증진단담보 태아납 3백만원 27']);
+    expect(r.rows.map((e) => e.rider)).toEqual(['상해사망담보', '질병사망담보']);
+  });
+  it.each([
+    ['상해사망담보 20년납 100세만기 1억원', 1e8],
+    ['상해사망담보 20년납30세만기 1,000 만원', 1e7],
+    ['상해사망담보 20년납30세만기 1억원(정액)', 1e8],
+    ['상해사망담보 ２０년납３０세만기 １억원', 1e8],
+  ])('I2: reads %s', (line, amount) => {
+    expect(pickEnrollments([line]).rows).toEqual([expect.objectContaining({ rider: '상해사망담보', amount })]);
+  });
+  it.each(['[계약전 알릴의무사항]', '계약 전 알릴의무 (피보험자: 홍길동)', '계약전 알릴의무사항 1/2', '청약서 질문사항'])('I3: health page %s', (t) => {
+    expect(isHealthPage(`머리\n${t}\n고혈압`)).toBe(true);
+  });
+  it('I3: sentence mentioning 알릴의무 is not a health page', () => {
+    expect(isHealthPage('2. <계약전 알릴의무> 답변은 사실과 일치합니다')).toBe(false);
+  });
+});
