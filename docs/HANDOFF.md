@@ -1,6 +1,6 @@
 # 이어서 할 일 (새 대화용)
 
-- 마지막 갱신: 2026-11-02 (계획 3 main 합침, 계획 4 증권 PDF 처리 끝)
+- 마지막 갱신: 2026-11-02 (계획 4 main 합침, 생년월일 뉴모피즘 시안 통과)
 - 서비스: AlGO보험 (저장소 nof-insure-cover, 보험 약관을 대신 읽고 "이 일, 내 보험으로 보장되나요?"에 답하는 서비스)
 - 설계 문서: `docs/superpowers/specs/2026-10-28-nof-insure-cover-design.md` ← **반드시 먼저 읽는다**
 
@@ -33,9 +33,10 @@
 | 계획 1 핵심 엔진 | ✅ 2026-10-29 main에 합침. `src/core/` 조항 나누기·증권 읽기(개인 정보 가리기)·보장표(가입 특약만 AI에)·조항 찾기·판정과 근거 검증. 시험 60개. 실제 약관·증권으로도 확인(실제 자료는 저장소 밖) |
 | 계획 2 | ✅ 2026-10-30 main에 합침 (PR https://github.com/vipuoow/nof-insure-cover/pull/1). `docs/superpowers/plans/2026-10-29-plan2-judge-storage-search.md`. Task 1 AI 답 읽기, 2 판정 강화, 3 저장과 기록, 4 의미 검색 ✅. 시험 86개 + DB 시험 9개. 아래 "계획 2 결과" 참고 |
 | 계획 3 질문→판정 흐름 | ✅ 2026-11-02 main에 합침 (PR #2). `docs/superpowers/plans/2026-10-30-plan3-question-flow.md`. `src/server/flow.ts` 등록·질문. 시험 90개 + DB 시험 18개. 아래 "계획 3 결과" 참고 |
-| 계획 4 증권 PDF | ✅ 만들기·검토 끝, main 합치기 대기 (브랜치 `feat/plan4`). `docs/superpowers/plans/2026-11-02-plan4-certificate-pdf.md`. 잠긴 PDF 열기(`src/server/pdf.ts`), 규칙으로 담보 줄만(`src/core/enrollments.ts`), AI에는 이름을 지운 후보 줄만, 피보험자 구분, 계약일로 약관 개정판 고르기. 시험 136개 + DB 20개. 실제 청약서(저장소 밖) 80/1/6, 개인 정보 0 |
+| 계획 4 증권 PDF | ✅ 2026-11-02 main에 합침 (PR #3). `docs/superpowers/plans/2026-11-02-plan4-certificate-pdf.md`. 잠긴 PDF 열기(`src/server/pdf.ts`), 규칙으로 담보 줄만(`src/core/enrollments.ts`), AI에는 이름을 지운 후보 줄만, 피보험자 구분, 계약일로 약관 개정판 고르기. 시험 136개 + DB 20개. 실제 청약서(저장소 밖) 80/1/6, 개인 정보 0 |
 | 도메인 이야기 | ✅ 초안 `docs/superpowers/specs/2026-10-29-algo-domain-story.md` — 랜딩·로그인·생년월일·증권 갈래·알보(몬스테라 알보 마스코트)·병원 가기 전후. 홈(나이별 대화형·상황 카드), 병원 가기 전, 알보 움직임, 웹 먼저 결정. 메일 전달 기능 방식·비용 확인 필요(첫 시험판 필수) |
 | 화면 시안 | ✅ 1차 20장 https://claude.ai/artifact/FAihbgjqJH9jXWgw9QXW5u (기본 바탕, 첫 등록, 홈, 결과 카드, 내 보험, 기록, 병원 가기 전, 동의, 알보 꾸미기). 정한 것은 도메인 문서 15장. 알보·십이지신 그림은 임시 |
+| 생년월일 시안 | ✅ 2026-11-02 통과 https://claude.ai/artifact/8Fo1RSmHEdaGGDHmAU8RM6 (뉴모피즘, 기본 + 50세 이상). 정한 것은 도메인 문서 15.1장. 페이지별 문구·그림은 사용자가 나중에 더함 |
 
 ## 텔레그램 연결 후 남은 목록 (각각 승인 후 진행)
 
