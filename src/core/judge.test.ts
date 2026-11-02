@@ -19,8 +19,8 @@ const cert: Certificate = {
   productName: '무배당 가짜튼튼건강보험2401',
   contractDate: '2024-01-01',
   enrollments: [
-    { rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null },
-    { rider: '뇌출혈진단비', amount: 1000000, summary: '', period: null },
+    { rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null, insured: '주피보험자' },
+    { rider: '뇌출혈진단비', amount: 1000000, summary: '', period: null, insured: '주피보험자' },
   ],
   exemptions: [{ body: '무릎', years: 5 }],
 };
@@ -104,7 +104,7 @@ describe('judge', () => {
 describe('judge 특약 이름 고정', () => {
   it('AI가 특약 이름을 다르게 써도 그 특약의 면책 조항이 AI에 전달된다', async () => {
     const idSurgery = 'p1:특별약관:상해수술비 특별약관:1';
-    const c2: Certificate = { ...cert, enrollments: [{ rider: '상해수술비', amount: 500000, summary: '', period: null }] };
+    const c2: Certificate = { ...cert, enrollments: [{ rider: '상해수술비', amount: 500000, summary: '', period: null, insured: '주피보험자' }] };
     const my2 = buildMyCoverage('p1', [item('상해수술비', '상해수술비', [idSurgery])], c2); // 이름 표기가 다름
     let sent = '';
     const ai = { run: async (_k: string, p: string) => { sent = p; return fakeAnswer({ kind: '조건부', citations: [] }); } };

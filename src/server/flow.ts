@@ -57,7 +57,7 @@ export function createFlow({ store, ai, embed }: FlowDeps) {
       if (body.length > MAX_TERMS_CHARS) throw new Error('약관 글이 너무 깁니다');
       if (PII.some((r) => r.test(body))) throw new Error('약관 글에 개인 정보로 보이는 내용이 있습니다. 약관만 넣어 주세요');
       if (splitClauses(body, 'check').length === 0) throw new Error('약관에서 조항을 찾지 못했습니다');
-      const cert = await readCertificate(input.certificateText, ai);
+      const cert = await readCertificate([input.certificateText], ai);
       const key = termsKey(body);
       await store.saveTerms(key, body);
       const { clauses } = await terms(key, body);

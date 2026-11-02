@@ -23,7 +23,7 @@ const QUESTION = '계단에서 넘어져 손목이 골절됐어요';
 // 가짜 AI: 일마다 정해 둔 답, 받은 요청문은 남겨 둔다
 const answers: Record<AiTask, string> = {
   readCertificate: JSON.stringify({ productName: '무배당 가짜튼튼건강보험2401', contractDate: null,
-    enrollments: [{ rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null }], exemptions: [] }),
+    enrollments: [{ rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null, insured: '주피보험자' }], exemptions: [] }),
   extractCoverages: JSON.stringify([{ rider: '골절진단비(치아포함) 특별약관', name: '골절진단비(치아포함)', payout: '진단비',
     exclusions: [], waitingPeriod: null, limits: null, documents: [], sourceClauseIds: [idFracture] }]),
   judge: '',

@@ -72,12 +72,12 @@ export function riderKey(name: string): string {
 export function buildMyCoverage(policyId: string, items: CoverageItem[], cert: Certificate): MyCoverage {
   const out: MyCoverage['items'] = items
     .filter((i) => i.rider === null)
-    .map((i) => ({ ...i, amount: null, enrolledAs: null }));
+    .map((i) => ({ ...i, amount: null, enrolledAs: null, insured: null }));
   const unmatched: MyCoverage['unmatched'] = [];
   for (const e of cert.enrollments) {
     // 주인 미상 조항은 짝짓지 않고, 같은 특약의 항목은 모두 붙인다
     const hits = items.filter((i) => i.rider !== null && i.rider !== UNKNOWN_RIDER && riderKey(i.rider) === riderKey(e.rider));
-    for (const hit of hits) out.push({ ...hit, amount: e.amount, enrolledAs: e.rider });
+    for (const hit of hits) out.push({ ...hit, amount: e.amount, enrolledAs: e.rider, insured: e.insured });
     if (hits.length === 0) unmatched.push(e);
   }
   return { policyId, items: out, unmatched, exemptions: cert.exemptions };

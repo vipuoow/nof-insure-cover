@@ -21,7 +21,7 @@ export class PdfError extends Error {
 // PDF를 열어 쪽마다 글자를 돌려준다. 비밀번호는 어디에도 남기지 않는다
 export async function openPdf(bytes: Uint8Array, password?: string): Promise<string[]> {
   // pdf.js가 받은 배열을 넘겨받아 비우므로 복사본을 준다
-  const task = getDocument({ data: bytes.slice(), password, verbosity: 0, isEvalSupported: false, cMapUrl: CMAP_URL, cMapPacked: true, standardFontDataUrl: FONT_URL });
+  const task = getDocument({ data: bytes.slice(), password, verbosity: 0, cMapUrl: CMAP_URL, cMapPacked: true, standardFontDataUrl: FONT_URL });
   let doc;
   try {
     doc = await task.promise;

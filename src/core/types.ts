@@ -13,7 +13,7 @@ export interface Clause {
 }
 
 export interface Exemption { body: string; years: number | null; } // 부담보: 부위·질병, 기간(년)
-export interface Enrollment { rider: string; amount: number | null; summary: string; period: string | null; }
+export interface Enrollment { rider: string; amount: number | null; summary: string; period: string | null; insured: string; } // insured: 피보험자 구분(역할 이름, 사람 이름 아님)
 export interface Certificate { productName: string; contractDate: string | null; enrollments: Enrollment[]; exemptions: Exemption[]; }
 
 export interface CoverageItem {
@@ -24,8 +24,8 @@ export interface CoverageItem {
 
 export interface MyCoverage {
   policyId: string;
-  items: (CoverageItem & { amount: number | null; enrolledAs: string | null })[];
-  unmatched: Enrollment[]; // 약관에서 짝을 못 찾은 증권 담보 → 사용자 확인 필요
+  items: (CoverageItem & { amount: number | null; enrolledAs: string | null; insured: string | null })[]; // insured: 피보험자 구분, 보통약관 공통 항목은 null
+  unmatched: Enrollment[]; // 약관에서 짝을 못 찾은 증권 담보 → 운영자가 고침 (도메인 14.3)
   exemptions: Exemption[];
 }
 

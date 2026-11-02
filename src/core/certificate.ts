@@ -4,6 +4,7 @@ import type { AiProvider } from './ai/provider';
 import { RULES, dataBox } from './ai/prompt';
 import { parseAiJson } from './ai/json';
 import { foldWidth, normalize } from './text';
+import { isHealthPage, pickEnrollments } from './enrollments';
 
 const NAME = '(?:[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))'; // 홍길동, 홍 길 동
 const ROLE = '(?:계약자명|피보험자명|수익자명|계약자|피보험자|수익자|성명)';
@@ -54,10 +55,26 @@ const SHAPE =
   '"enrollments":[{"rider":string,"amount":number|null(원 단위),"summary":string,"period":string|null}],' +
   '"exemptions":[{"body":string,"years":number|null}]}';
 
-export async function readCertificate(raw: string, ai: AiProvider): Promise<Certificate> {
-  const masked = maskPii(normalize(raw));
-  const prompt = `${RULES}\n${SHAPE}\n${dataBox('증권', masked)}`;
-  const answer = await ai.run('readCertificate', prompt);
+// 증권 글은 가리지 않고 고른다: 규칙으로 담보 줄만 꺼내고, 규칙이 못 읽는 양식만 "후보 줄"을 AI에 보낸다
+const AMOUNT = /\d[\d,]*\s*[천백십만억]*\s*원/;
+const EXEMPT = /부담보|보장\s*제한/;
+const PII_LINE = [
+  /\d{6}\s*-\s*[\d*]{7}/, /(?<!\d)\d{13}(?!\d)/, /(?<!\d)0\d{1,2}[ .-]?\d{3,4}[ .-]?\d{4}(?!\d)/, /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/,
+  /\(\s*\d{5}\s*\)|(?:^|\s)\d{5}\s+[가-힣]/, new RegExp(`${ROLE}|주\\s*소|직업|설계사|계약번호|대리점|수\\s*익\\s*자|이\\s*름`),
+];
+const MAX_LINES = 300;
+
+function candidateLines(pages: string[], pick: RegExp): string {
+  return pages
+    .flatMap((p) => foldWidth(normalize(p)).split('\n'))
+    .map((l) => l.trim())
+    .filter((l) => pick.test(l) && !PII_LINE.some((r) => r.test(l)))
+    .slice(0, MAX_LINES)
+    .join('\n');
+}
+
+async function askAi(lines: string, ai: AiProvider) {
+  const answer = await ai.run('readCertificate', `${RULES}\n${SHAPE}\n${dataBox('증권', lines)}`);
   let parsed;
   try {
     parsed = schema.safeParse(parseAiJson(answer));
@@ -65,6 +82,20 @@ export async function readCertificate(raw: string, ai: AiProvider): Promise<Cert
     throw new Error('AI 응답 형식 오류');
   }
   if (!parsed.success) throw new Error('AI 응답 형식 오류');
-  if (parsed.data.enrollments.length === 0) throw new Error('증권에서 가입 담보를 찾지 못했습니다');
   return parsed.data;
+}
+
+export async function readCertificate(pages: string[], ai: AiProvider): Promise<Certificate> {
+  const readable = pages.filter((p) => !isHealthPage(p));
+  const picked = pickEnrollments(readable);
+  if (picked.rows.length > 0) {
+    const hasExemption = readable.some((p) => EXEMPT.test(p));
+    const exemptions = hasExemption ? (await askAi(candidateLines(readable, EXEMPT), ai)).exemptions : [];
+    return { productName: picked.productName ?? '', contractDate: picked.contractDate, enrollments: picked.rows, exemptions };
+  }
+  const lines = candidateLines(readable, new RegExp(`${AMOUNT.source}|${EXEMPT.source}`));
+  if (!lines) throw new Error('증권에서 가입 담보를 찾지 못했습니다');
+  const data = await askAi(lines, ai);
+  if (data.enrollments.length === 0) throw new Error('증권에서 가입 담보를 찾지 못했습니다');
+  return { ...data, enrollments: data.enrollments.map((e) => ({ ...e, insured: '주피보험자' })) };
 }
