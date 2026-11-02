@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Clause } from '../core/types';
-import { semanticScores } from './semantic';
+import { ensureVectors, semanticScores } from './semantic';
 
 const clause = (id: string, title: string): Clause => ({
   id, policyId: 'p', part: '보통약관', rider: null, article: id, title, text: `${title} 본문`, isExclusion: false, annexRefs: [],
@@ -51,5 +51,13 @@ describe('semanticScores', () => {
     expect(passes.every((c) => c.texts.length <= 32)).toBe(true);
     expect(passes.flatMap((c) => c.texts)).toHaveLength(70);
     expect(passes[0].texts[0]).toBe('제목0\n제목0 본문');
+  });
+
+  it('ensureVectors는 없는 조항만 계산하고 전체 뜻 정보를 돌려준다', async () => {
+    const f = fakeIo(new Map([['a', [9, 9]]]));
+    const v = await ensureVectors(clauses, '약관', f.io);
+    expect([...v.keys()].sort()).toEqual(['a', 'b', 'c']);
+    expect(v.get('a')).toEqual([9, 9]);
+    expect(f.calls.flatMap((c) => c.texts)).toHaveLength(2);
   });
 });

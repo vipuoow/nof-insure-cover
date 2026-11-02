@@ -15,7 +15,10 @@ function score(words: string[], c: Clause): number {
   return words.reduce((s, w) => s + (hits(w, head) ? 3 : hits(w, c.text) ? 1 : 0), 0);
 }
 
-const isPayout = (c: Clause) => c.title.replace(/\s/g, '').includes('지급사유');
+// 누가·무엇이 보장 대상인지 정한 범위 조항. 판정에 꼭 필요하지만 그것만으로는 지급 근거가 아니다(judge)
+export const isScope = (c: Clause) => /피보험자의범위|보장의범위/.test(c.title.replace(/\s/g, ''));
+// 보장 여부를 가르는 조항: 지급사유와 범위 조항 (가입 범위 안에서 항상 넣는다)
+const isCore = (c: Clause) => c.title.replace(/\s/g, '').includes('지급사유') || isScope(c);
 
 export const SEMANTIC_WEIGHT = 5; // 의미 점수(0~1)에 곱하는 값. 제목 일치(3점)보다 조금 크게
 
@@ -36,6 +39,6 @@ export function findRelevant(question: string, clauses: Clause[], limit = 8, rid
   return clauses.filter((c) => {
     if (c.part === '별표') return refs.has(c.article);
     if (!inScope(c)) return false;
-    return top.includes(c) || c.isExclusion || (!!enrolled && isPayout(c));
+    return top.includes(c) || c.isExclusion || (!!enrolled && isCore(c));
   });
 }

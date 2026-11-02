@@ -46,6 +46,17 @@ describe('findRelevant 조사 견디기와 가입 범위', () => {
     expect(r.map((c) => c.id)).toContain('p1:보통약관:-:3'); // 지급사유는 점수와 무관하게 포함
   });
 
+  it('riders를 주면 가입 특약의 "피보험자의 범위"·"보장의 범위"는 낱말이 안 겹쳐도 들어간다', () => {
+    const scope = (rider: string, title: string) => ({ ...clauses[0], id: `x:${rider}:${title}`, part: '특별약관' as const, rider, title, text: '본문', isExclusion: false, annexRefs: [] });
+    const mine = scope('골절진단비(치아포함) 특별약관', '피보험자의 범위');
+    const mine2 = scope('골절진단비(치아포함) 특별약관', '보장의 범위');
+    const other = scope('상해수술비 특별약관', '피보험자의 범위');
+    const ids = findRelevant('아이가 친구 집 텔레비전을 깨뜨렸어요', [...clauses, mine, mine2, other], 8, ['골절진단비(치아포함) 특별약관']).map((c) => c.id);
+    expect(ids).toContain(mine.id);
+    expect(ids).toContain(mine2.id);
+    expect(ids).not.toContain(other.id);
+  });
+
   it('riders를 주면 점수가 없어도 별표는 따라오지 않는다', () => {
     const r = findRelevant('어제 좀 다쳤어요', clauses, 8, ['골절진단비(치아포함) 특별약관']);
     expect(r.some((c) => c.part === '별표')).toBe(false);

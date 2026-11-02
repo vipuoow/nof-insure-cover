@@ -21,7 +21,8 @@ const QUESTION = '계단에서 넘어져 손목이 부러졌어요';
 
 async function seed() {
   const user = await store.createUser();
-  const policyId = await store.savePolicy(user, { productName: cert.productName, certificate: cert });
+  await store.saveTerms('약관1', '보통약관 본문');
+  const policyId = await store.savePolicy(user, { productName: cert.productName, certificate: cert, termsKey: '약관1' });
   const t = await store.saveCoverageTable(user, policyId, table(1));
   const recordId = await store.saveRecord(user, { policyId, coverageTableId: t.id, question: QUESTION, verdict });
   return { user, policyId, tableId: t.id, recordId };
@@ -103,6 +104,17 @@ describe('store (실제 PostgreSQL)', () => {
     expect(got.get('c2')![0]).toBeCloseTo(-0.25);
     expect(got.get('c1')).toHaveLength(384);
     expect((await store.loadClauseEmbeddings('약관B')).size).toBe(0);
+  });
+
+  it('약관은 한 번만 저장되고, 증권은 주인만 읽는다', async () => {
+    const { user, policyId } = await seed();
+    await store.saveTerms('약관1', '다른 글'); // 이미 있으면 그대로 둔다
+    expect(await store.loadTerms('약관1')).toBe('보통약관 본문');
+    expect(await store.loadTerms('없는 약관')).toBeNull();
+    const p = await store.getPolicy(user, policyId);
+    expect(p).toMatchObject({ id: policyId, productName: cert.productName, termsKey: '약관1' });
+    expect(p!.certificate).toEqual(cert);
+    expect(await store.getPolicy(await store.createUser(), policyId)).toBeNull();
   });
 
   it('내 데이터 전부 지우기는 내 것만 지운다', async () => {

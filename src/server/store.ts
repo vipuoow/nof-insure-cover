@@ -5,6 +5,7 @@ import { decrypt, encrypt } from './crypto';
 
 export type OutcomeStatus = '받음' | '못 받음' | '미청구';
 export interface Outcome { status: OutcomeStatus; amount: number | null; reason: string | null; }
+interface NewPolicy { productName: string; certificate: Certificate; termsKey: string; }
 export interface RecordView { id: string; question: string; verdict: Verdict; createdAt: Date; outcome: Outcome | null; }
 
 // 모든 조회는 이 사람으로 한정된다 (트랜잭션 안에서 app.user_id → DB의 행 단위 접근 제한)
@@ -28,6 +29,23 @@ export function createStore(pool: Pool, key: Buffer) {
     }
   }
 
+  async function insertPolicy(c: PoolClient, userId: string, p: NewPolicy): Promise<string> {
+    const r = await c.query(
+      'insert into policies (user_id, product_name, terms_key, certificate_enc) values ($1, $2, $3, $4) returning id',
+      [userId, p.productName, p.termsKey, enc(p.certificate)]);
+    return r.rows[0].id;
+  }
+
+  async function insertTable(c: PoolClient, userId: string, policyId: string, body: MyCoverage): Promise<{ id: string; version: number }> {
+    await c.query('select pg_advisory_xact_lock(hashtext($1))', [policyId]); // 같은 증권 동시 저장 줄 세우기
+    const r = await c.query(
+      `insert into coverage_tables (policy_id, user_id, version, body_enc)
+       values ($1, $2, (select coalesce(max(version), 0) + 1 from coverage_tables where policy_id = $1), $3)
+       returning id, version`,
+      [policyId, userId, enc(body)]);
+    return r.rows[0];
+  }
+
   return {
     withUser,
 
@@ -37,24 +55,40 @@ export function createStore(pool: Pool, key: Buffer) {
       return id;
     },
 
-    async savePolicy(userId: string, p: { productName: string; certificate: Certificate }): Promise<string> {
+    // 약관 원문은 공개 글이라 사용자 구분 없이 한 번만 저장한다. 이미 있으면 그대로 둔다
+    async saveTerms(termsKey: string, body: string): Promise<void> {
+      await pool.query('insert into terms (terms_key, body) values ($1, $2) on conflict do nothing', [termsKey, body]);
+    },
+
+    async loadTerms(termsKey: string): Promise<string | null> {
+      const r = await pool.query('select body from terms where terms_key = $1', [termsKey]);
+      return r.rows[0]?.body ?? null;
+    },
+
+    async savePolicy(userId: string, p: NewPolicy): Promise<string> {
+      return withUser(userId, (c) => insertPolicy(c, userId, p));
+    },
+
+    // 증권과 첫 보장표를 한 번에 저장한다 (보장표 없는 증권이 남지 않게)
+    async savePolicyWithTable(userId: string, p: NewPolicy, body: MyCoverage): Promise<{ policyId: string; coverageTableId: string }> {
+      return withUser(userId, async (c) => {
+        const policyId = await insertPolicy(c, userId, p);
+        const t = await insertTable(c, userId, policyId, body);
+        return { policyId, coverageTableId: t.id };
+      });
+    },
+
+    // 주인이 아니면 null (행 단위 접근 제한)
+    async getPolicy(userId: string, policyId: string): Promise<{ id: string; productName: string; termsKey: string; certificate: Certificate } | null> {
       const r = await withUser(userId, (c) => c.query(
-        'insert into policies (user_id, product_name, certificate_enc) values ($1, $2, $3) returning id',
-        [userId, p.productName, enc(p.certificate)]));
-      return r.rows[0].id;
+        'select id, product_name, terms_key, certificate_enc from policies where id = $1', [policyId]));
+      const x = r.rows[0];
+      return x ? { id: x.id, productName: x.product_name, termsKey: x.terms_key, certificate: JSON.parse(dec(x.certificate_enc)) } : null;
     },
 
     // 보장표는 고치지 않고 다음 버전 번호로 새로 쌓는다
     async saveCoverageTable(userId: string, policyId: string, body: MyCoverage): Promise<{ id: string; version: number }> {
-      return withUser(userId, async (c) => {
-        await c.query('select pg_advisory_xact_lock(hashtext($1))', [policyId]); // 같은 증권 동시 저장 줄 세우기
-        const r = await c.query(
-          `insert into coverage_tables (policy_id, user_id, version, body_enc)
-           values ($1, $2, (select coalesce(max(version), 0) + 1 from coverage_tables where policy_id = $1), $3)
-           returning id, version`,
-          [policyId, userId, enc(body)]);
-        return r.rows[0];
-      });
+      return withUser(userId, (c) => insertTable(c, userId, policyId, body));
     },
 
     async listCoverageTables(userId: string, policyId: string): Promise<{ id: string; version: number; body: MyCoverage }[]> {
