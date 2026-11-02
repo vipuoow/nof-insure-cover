@@ -1,6 +1,6 @@
 # 이어서 할 일 (새 대화용)
 
-- 마지막 갱신: 2026-11-02 (청약서 실험 결과 추가. 계획 3 PR #2 main 합치기는 사용자 확인 대기)
+- 마지막 갱신: 2026-11-02 (청약서 실험, 화면 시안 20장과 도메인 15장 추가)
 - 서비스: AlGO보험 (저장소 nof-insure-cover, 보험 약관을 대신 읽고 "이 일, 내 보험으로 보장되나요?"에 답하는 서비스)
 - 설계 문서: `docs/superpowers/specs/2026-10-28-nof-insure-cover-design.md` ← **반드시 먼저 읽는다**
 
@@ -34,6 +34,7 @@
 | 계획 2 | ✅ 2026-10-30 main에 합침 (PR https://github.com/vipuoow/nof-insure-cover/pull/1). `docs/superpowers/plans/2026-10-29-plan2-judge-storage-search.md`. Task 1 AI 답 읽기, 2 판정 강화, 3 저장과 기록, 4 의미 검색 ✅. 시험 86개 + DB 시험 9개. 아래 "계획 2 결과" 참고 |
 | 계획 3 질문→판정 흐름 | ✅ 만들기·검토 끝, **main 합치기 대기** (브랜치 `feat/plan3`). `docs/superpowers/plans/2026-10-30-plan3-question-flow.md`. `src/server/flow.ts` 등록·질문. 시험 90개 + DB 시험 18개. 아래 "계획 3 결과" 참고 |
 | 도메인 이야기 | ✅ 초안 `docs/superpowers/specs/2026-10-29-algo-domain-story.md` — 랜딩·로그인·생년월일·증권 갈래·알보(몬스테라 알보 마스코트)·병원 가기 전후. 홈(나이별 대화형·상황 카드), 병원 가기 전, 알보 움직임, 웹 먼저 결정. 메일 전달 기능 방식·비용 확인 필요(첫 시험판 필수) |
+| 화면 시안 | ✅ 1차 20장 https://claude.ai/artifact/FAihbgjqJH9jXWgw9QXW5u (기본 바탕, 첫 등록, 홈, 결과 카드, 내 보험, 기록, 병원 가기 전, 동의, 알보 꾸미기). 정한 것은 도메인 문서 15장. 알보·십이지신 그림은 임시 |
 
 ## 텔레그램 연결 후 남은 목록 (각각 승인 후 진행)
 
