@@ -21,15 +21,20 @@ export function parseAmount(s: string): number | null {
   return total + section;
 }
 
-// 계약 전 알릴의무(건강 질문) 쪽은 글자를 쓰지 않는다
-export const isHealthPage = (page: string) => /계약\s*전\s*알릴\s*의무|계약전알릴의무사항/.test(page.slice(0, 300));
+// 계약 전 알릴의무(건강 질문) 쪽은 글자를 쓰지 않는다. 제목이 한 줄로 서 있는 쪽 (PDF 도구마다 글 순서가 달라 위치는 보지 않음)
+export const isHealthPage = (page: string) => /^\s*(?:계약\s*전\s*알릴\s*의무(?:\s*사항)?)\s*$/m.test(page);
+// 상품설명서 쪽은 담보를 다시 늘어놓지만 피보험자 구분이 없어 담보를 읽지 않는다
+const isExplainerPage = (page: string) => /^\s*상품\s*설명서\s*$/m.test(page);
+const TITLE = /^\s*(?:청 약 서|보 험 증 권|보험증권)(?:\s|$)/m;
 
 export function pickEnrollments(pages: string[]): { productName: string | null; contractDate: string | null; rows: Enrollment[] } {
   let productName: string | null = null, contractDate: string | null = null;
   const rows: Enrollment[] = [];
   const seen = new Set<string>();
-  for (const page of pages) {
-    if (isHealthPage(page)) continue;
+  const readable = pages.filter((p) => !isHealthPage(p) && !isExplainerPage(p));
+  // 청약서·증권 제목이 있는 쪽만 읽는다 (설명서 쪽은 제목이 그림이라 글자로 안 나오기도 함). 제목이 없는 양식이면 모두 읽는다
+  const titled = readable.filter((p) => TITLE.test(p));
+  for (const page of titled.length > 0 ? titled : readable) {
     let insured = '주피보험자';
     for (const line of page.split('\n').map((l) => l.trim())) {
       const name = line.match(/^(?:청 약 서|보 험 증 권) (\S+)$/);

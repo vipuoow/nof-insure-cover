@@ -34,6 +34,20 @@ describe('pickEnrollments', () => {
     expect(isHealthPage(pages[0])).toBe(false);
     expect(r.rows.some((e) => e.rider === '가짜투약담보')).toBe(false);
   });
+  it('finds health page title anywhere as its own line', () => {
+    expect(isHealthPage('가'.repeat(400) + '\n계약 전 알릴의무\n고혈압')).toBe(true);
+    expect(isHealthPage('2. <계약전 알릴의무> 답변은 사실과 일치합니다')).toBe(false);
+  });
+  it('reads only titled pages when the document has them', () => {
+    const r2 = pickEnrollments([pages[0], '[page 11/12]\n9. 양수색전증진단담보 태아납 3백만원 27']);
+    expect(r2.rows.some((e) => e.rider === '양수색전증진단담보')).toBe(false);
+  });
+  it('reads all pages when no page has a title', () => {
+    expect(pickEnrollments(['골절진단담보 20년납30세만기 30만원 216']).rows).toHaveLength(1);
+  });
+  it('ignores 상품설명서 pages (no insured marker there)', () => {
+    expect(by('주피보험자').some((e) => e.rider === '양수색전증진단담보')).toBe(false);
+  });
   it('reads product name and contract date', () => {
     expect(r.productName).toBe('무배당샘플어린이보험(Hi0000)');
     expect(r.contractDate).toBe('2025-03-26');
