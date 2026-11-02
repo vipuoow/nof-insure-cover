@@ -5,6 +5,13 @@ import { FakeProvider } from './ai/fake';
 import type { AiProvider } from './ai/provider';
 
 const fixture = readFileSync(new URL('./__fixtures__/sample-certificate.txt', import.meta.url), 'utf8');
+const application = readFileSync(new URL('./__fixtures__/application-sample.txt', import.meta.url), 'utf8').split('\\f\n');
+const spyAi = (answer: string) => {
+  const sent: string[] = [];
+  const fake = new FakeProvider({ readCertificate: answer });
+  const ai: AiProvider = { run: async (t, p) => { sent.push(p); return fake.run(t, p); } };
+  return { ai, sent };
+};
 
 const goodAnswer = {
   productName: '무배당 가짜튼튼건강보험2401',
@@ -60,22 +67,68 @@ describe('maskPii', () => {
 
 describe('readCertificate', () => {
   it('가린 글자만 AI에 보내고 답을 검사한다', async () => {
-    const spy = new FakeProvider({ readCertificate: JSON.stringify(goodAnswer) });
-    const sent: string[] = [];
-    const ai: AiProvider = { run: async (t, p) => { sent.push(p); return spy.run(t, p); } };
-    const cert = await readCertificate(fixture, ai);
+    const { ai, sent } = spyAi(JSON.stringify(goodAnswer));
+    const cert = await readCertificate([fixture], ai);
     expect(sent[0]).not.toContain('홍길동');
     expect(cert.exemptions).toEqual([{ body: '무릎', years: 5 }]);
   });
 
   it('담보가 비면 오류', async () => {
     const ai = new FakeProvider({ readCertificate: JSON.stringify({ ...goodAnswer, enrollments: [] }) });
-    await expect(readCertificate(fixture, ai)).rejects.toThrow('가입 담보');
+    await expect(readCertificate([fixture], ai)).rejects.toThrow('가입 담보');
   });
 
   it('형식이 틀리면 오류', async () => {
     const ai = new FakeProvider({ readCertificate: '{"x":1}' });
-    await expect(readCertificate(fixture, ai)).rejects.toThrow('AI 응답 형식 오류');
+    await expect(readCertificate([fixture], ai)).rejects.toThrow('AI 응답 형식 오류');
+  });
+
+  it('uses rules first and does not call AI', async () => {
+    const { ai, sent } = spyAi('{}');
+    const cert = await readCertificate(application, ai);
+    expect(sent).toHaveLength(0);
+    expect(cert.enrollments).toHaveLength(9);
+    expect(cert.enrollments.filter((e) => e.insured === '모성자')).toHaveLength(2);
+    expect(cert.productName).toBe('무배당샘플어린이보험(Hi0000)');
+    expect(cert.contractDate).toBe('2025-03-26');
+  });
+
+  it('falls back to AI with candidate lines only', async () => {
+    const { ai, sent } = spyAi(JSON.stringify(goodAnswer));
+    const pages = ['▶ 골절진단비 ……… 30만원\n피보험자 김가짜\n주 소 ( 12345 ) 가짜시 샘플로 30만원\n연락 010-1234-5678 30만원\n번호 900101-1234567 5만원\n설계사 이샘플 1만원'];
+    const cert = await readCertificate(pages, ai);
+    expect(sent[0]).toContain('골절진단비');
+    for (const w of ['김가짜', '가짜시', '010-1234', '900101', '이샘플']) expect(sent[0]).not.toContain(w);
+    expect(cert.enrollments.every((e) => e.insured === '주피보험자')).toBe(true);
+  });
+
+  it('asks AI for 부담보 even when rules match, keeps rule rows', async () => {
+    const { ai, sent } = spyAi(JSON.stringify(goodAnswer));
+    const pages = [application[0] + '\n특정신체부위 보장제한 : 무릎 부담보기간 5년', ...application.slice(1)];
+    const cert = await readCertificate(pages, ai);
+    expect(sent[0]).toContain('무릎');
+    expect(sent[0]).not.toContain('김가짜');
+    expect(cert.enrollments).toHaveLength(9);
+    expect(cert.exemptions).toEqual([{ body: '무릎', years: 5 }]);
+  });
+
+  it('C2: names known from labelled fields never reach AI, even on unlabelled lines', async () => {
+    const { ai, sent } = spyAi(JSON.stringify(goodAnswer));
+    await readCertificate(['피보험자 홍길동\n홍길동 상해사망 1억원\n홍길동님 위 부담보 1년\n이 름 김 가 짜\n김가짜 질병 5천만원'], ai);
+    expect(sent[0]).toContain('상해사망 1억원');
+    for (const w of ['홍길동', '김가짜', '김 가 짜']) expect(sent[0]).not.toContain(w);
+  });
+
+  it('throws when nothing found', async () => {
+    const { ai, sent } = spyAi('{}');
+    await expect(readCertificate(['아무 내용 없음'], ai)).rejects.toThrow('증권에서 가입 담보를 찾지 못했습니다');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('never reads health pages', async () => {
+    const { ai, sent } = spyAi(JSON.stringify(goodAnswer));
+    await readCertificate(['계약 전 알릴의무\n고혈압약 복용 30만원\n가짜약담보 20년납30세만기 1만원'], ai).catch(() => null);
+    expect(sent.join('')).not.toContain('고혈압');
   });
 });
 

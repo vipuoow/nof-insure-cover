@@ -20,10 +20,10 @@ const cert: Certificate = {
   productName: '무배당 가짜튼튼건강보험2401',
   contractDate: '2024-01-01',
   enrollments: [
-    { rider: '상해수술비', amount: 500000, summary: '', period: null },
-    { rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null },
-    { rider: '깁스치료비(갱신형)', amount: 100000, summary: '', period: null },
-    { rider: '뇌출혈진단비', amount: 1000000, summary: '', period: null },
+    { rider: '상해수술비', amount: 500000, summary: '', period: null, insured: '주피보험자' },
+    { rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null, insured: '주피보험자' },
+    { rider: '깁스치료비(갱신형)', amount: 100000, summary: '', period: null, insured: '주피보험자' },
+    { rider: '뇌출혈진단비', amount: 1000000, summary: '', period: null, insured: '주피보험자' },
   ],
   exemptions: [{ body: '무릎', years: 5 }],
 };
@@ -44,8 +44,8 @@ describe('coverage', () => {
 
   it('주인 미상 조항 항목은 증권과 짝짓지 않는다', () => {
     const c = { ...cert, enrollments: [
-      { rider: '(주인 미상)', amount: 1, summary: '', period: null },
-      { rider: '주인 미상', amount: 2, summary: '', period: null },
+      { rider: '(주인 미상)', amount: 1, summary: '', period: null, insured: '주피보험자' },
+      { rider: '주인 미상', amount: 2, summary: '', period: null, insured: '주피보험자' },
     ] };
     const my = buildMyCoverage('p1', [item('(주인 미상)', 'x', ['a'])], c);
     expect(my.items).toHaveLength(0);
@@ -56,6 +56,17 @@ describe('coverage', () => {
     const two = [item('골절진단비(치아포함) 특별약관', 'a', ['x']), item('골절진단비(치아포함) 특별약관', 'b', ['y'])];
     const my = buildMyCoverage('p1', two, cert);
     expect(my.items.map((i) => i.amount)).toEqual([200000, 200000]);
+  });
+
+  it('buildMyCoverage keeps insured', () => {
+    const c: Certificate = { ...cert, enrollments: [
+      { rider: '골절진단비(치아포함)', amount: 200000, summary: '', period: null, insured: '주피보험자' },
+      { rider: '골절진단비(치아포함)', amount: 100000, summary: '', period: null, insured: '부양자' },
+      { rider: '없는특약', amount: 1, summary: '', period: null, insured: '모성자' },
+    ] };
+    const my = buildMyCoverage('p1', [item('골절진단비(치아포함) 특별약관', 'a', ['x']), item(null, '공통', ['y'])], c);
+    expect(my.items.map((i) => [i.insured, i.amount])).toEqual([[null, null], ['주피보험자', 200000], ['부양자', 100000]]);
+    expect(my.unmatched).toEqual([expect.objectContaining({ rider: '없는특약', insured: '모성자' })]);
   });
 
   // 상해수술비를 뺀 증권

@@ -7,10 +7,13 @@ import { judge } from '../core/judge';
 import { normalize } from '../core/text';
 import type { Clause, MyCoverage, Verdict } from '../core/types';
 import { similarities } from './embed';
+import { openPdf } from './pdf';
 import { ensureVectors, type SemanticIo } from './semantic';
 import type { createStore } from './store';
 
 type Store = ReturnType<typeof createStore>;
+// 증권: 잠긴 PDF 그대로 또는 쪽별 글자
+export type CertificateInput = { pdf: Uint8Array; password?: string } | { pages: string[] };
 export interface FlowDeps { store: Store; ai: AiProvider; embed: SemanticIo['embed']; }
 
 // 약관 열쇠: 정리한 본문의 sha256. 약관이 개정되면 열쇠가 바뀌어 조항 뜻을 새로 계산한다
@@ -51,13 +54,15 @@ export function createFlow({ store, ai, embed }: FlowDeps) {
   }
 
   return {
-    // 증권 읽기(개인 정보 가리기) → 약관 저장 → 보장표(가입 특약만) → 저장. 조항 뜻은 여기서 미리 계산한다
-    async registerPolicy(userId: string, input: { certificateText: string; termsText: string }): Promise<{ policyId: string; coverageTableId: string; coverage: MyCoverage }> {
+    // 증권 읽기(담보 줄만 꺼내기) → 약관 저장 → 보장표(가입 특약만) → 저장. 조항 뜻은 여기서 미리 계산한다
+    async registerPolicy(userId: string, input: { certificate: CertificateInput; termsText: string }): Promise<{ policyId: string; coverageTableId: string; coverage: MyCoverage }> {
       const body = normalize(input.termsText);
       if (body.length > MAX_TERMS_CHARS) throw new Error('약관 글이 너무 깁니다');
       if (PII.some((r) => r.test(body))) throw new Error('약관 글에 개인 정보로 보이는 내용이 있습니다. 약관만 넣어 주세요');
       if (splitClauses(body, 'check').length === 0) throw new Error('약관에서 조항을 찾지 못했습니다');
-      const cert = await readCertificate(input.certificateText, ai);
+      const c = input.certificate;
+      const pages = 'pdf' in c ? await openPdf(c.pdf, c.password) : c.pages; // 비밀번호는 여기서만 쓰고 남기지 않는다
+      const cert = await readCertificate(pages, ai);
       const key = termsKey(body);
       await store.saveTerms(key, body);
       const { clauses } = await terms(key, body);
